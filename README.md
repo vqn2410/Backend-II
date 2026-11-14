@@ -10,7 +10,7 @@
 ## 📌 Temática del Proyecto
 Sistema backend para una **Plataforma de Eventos e Inscripciones**. Permite a organizadores publicar conferencias, talleres y festivales, y a los usuarios registrarse, reservar entradas y gestionar su asistencia.
 
-Esta entrega corresponde a la **Pre-entrega 3: Autenticación con JWT y cookies**, que suma sobre la base de las entregas anteriores (arquitectura en capas y registro seguro) el flujo completo de autenticación: **login**, generación de **JWT**, cookie de autenticación **httpOnly**, ruta protegida **`/current`** y **logout**.
+Esta entrega corresponde a la **Pre-entrega 4: Autenticación centralizada con Passport.js**, que refactoriza la autenticación de las entregas anteriores para centralizarla en **estrategias de Passport** (`register`, `login` y `current`). El **contrato externo de la API no cambia** (mismas rutas y respuestas que en la Pre-entrega 3): lo que cambia es la organización interna.
 
 ---
 
@@ -19,6 +19,7 @@ Esta entrega corresponde a la **Pre-entrega 3: Autenticación con JWT y cookies*
 - **Express.js** (Framework HTTP)
 - **Mongoose** (Modelado de datos para MongoDB)
 - **bcrypt** (Hash seguro de contraseñas)
+- **Passport.js** (Centralización de la autenticación en estrategias)
 - **jsonwebtoken** (Firma y verificación de JWT)
 - **cookie-parser** (Lectura y escritura de cookies)
 - **Dotenv** (Gestión de variables de entorno)
@@ -38,7 +39,8 @@ backend-ii-actividad/
 │   ├── server.js              # Inicialización y arranque del servidor HTTP
 │   ├── config/                # Variables de entorno y configuraciones centrales
 │   │   ├── index.js
-│   │   └── database.js        # Conexión a MongoDB con Mongoose
+│   │   ├── database.js        # Conexión a MongoDB con Mongoose
+│   │   └── passport.config.js # Estrategias de Passport: 'register', 'login' y 'current'
 │   ├── routes/                # Definición de rutas y endpoints
 │   │   ├── health.router.js
 │   │   ├── events.router.js
@@ -48,8 +50,7 @@ backend-ii-actividad/
 │   │   ├── events.controller.js
 │   │   └── sessions.controller.js
 │   ├── services/              # Capa de lógica de negocio (agnóstica a Express)
-│   │   ├── events.service.js
-│   │   └── sessions.service.js
+│   │   └── events.service.js
 │   ├── repositories/          # Abstracción entre servicios y acceso a datos
 │   │   ├── events.repository.js
 │   │   └── users.repository.js
@@ -59,9 +60,8 @@ backend-ii-actividad/
 │   ├── models/                # Esquemas y modelos de persistencia (Mongoose)
 │   │   ├── User.js
 │   │   └── Event.js
-│   ├── middlewares/           # Middlewares transversales y manejo global de errores
-│   │   ├── errorHandler.js
-│   │   └── auth.middleware.js # Autenticación por JWT (cookie httpOnly)
+│   ├── middlewares/           # Manejo global de errores
+│   │   └── errorHandler.js
 │   └── utils/                 # Funciones de soporte y utilitarios
 │       ├── index.js
 │       ├── hash.js            # Helper reutilizable de bcrypt (hash y comparación)
@@ -393,18 +393,32 @@ npm run test:watch  # modo watch (recarga al cambiar archivos)
 
 ---
 
-## ✅ Módulo de autenticación (implementado)
+## ✅ Autenticación centralizada con Passport (implementado)
 
-El módulo de **login, JWT, cookies, ruta protegida `current` y logout** ya está implementado sobre la arquitectura en capas:
+La autenticación está centralizada en estrategias de **Passport.js**, definidas en `src/config/passport.config.js`. El contrato externo de la API es idéntico al de la Pre-entrega 3.
 
-* **Login** — `SessionsService.login` busca al usuario por email normalizado, recupera el hash con `.select('+password')` y lo valida con `comparePassword` (`src/utils/hash.js`); responde `401` con "Credenciales inválidas" ante email/contraseña que no coincidan, sin especificar cuál falló.
-* **JWT** — `src/utils/jwt.js` firma y verifica tokens con `JWT_SECRET` (expiración configurable con `JWT_EXPIRES_IN`).
-* **Cookie** — el controlador setea la cookie httpOnly `currentUser` (`httpOnly: true`, `sameSite: 'lax'`, `maxAge: 3600000` y `secure: true` solo en producción); `cookie-parser` la lee en las rutas protegidas. En producción la cookie `secure` exige servir la API sobre **HTTPS**.
-* **`GET /api/sessions/current`** — `auth.middleware.js` lee la cookie, verifica el JWT y expone `req.user = { id, email, role }` (sin `password`).
-* **Logout** — `POST /api/sessions/logout` elimina la cookie `currentUser` y responde confirmación.
+### Estrategias implementadas
+
+| Estrategia | Ruta | Responsabilidad |
+| :--- | :--- | :--- |
+| `register` | `POST /api/sessions/register` | Valida campos, normaliza email, verifica unicidad, hashea con bcrypt y crea el usuario (role por defecto). |
+| `login` | `POST /api/sessions/login` | Valida credenciales (presencia, formato, hash). El JWT y la cookie los genera el controller. |
+| `current` | `GET /api/sessions/current` | Lee el JWT desde la cookie `currentUser`, lo verifica y expone `req.user = { id, email, role }`. |
+
+* **Passport** — inicializado en `app.js` con `passport.initialize()`; las estrategias viven fuera de `app.js`.
+* **`register`** — la ruta delega en `passport.authenticate('register', { session: false })`. Errores de validación → `400`, email duplicado → `409`.
+* **`login`** — valida credenciales y devuelve los datos mínimos; el **controller** (no la estrategia) firma el JWT y setea la cookie httpOnly `currentUser` (`httpOnly: true`, `sameSite: 'lax'`, `maxAge: 3600000`, `secure: true` solo en producción). Credenciales inválidas → `401` genérico "Credenciales inválidas". En producción la cookie `secure` exige servir la API sobre **HTTPS**.
+* **`current`** — valida el JWT de la cookie y responde `200` con `{ id, email, role }` o `401` "No autenticado" (sin token / token inválido o expirado).
+* **Logout** — `POST /api/sessions/logout` elimina la cookie y **no pasa por Passport**.
+* **JWT** — `src/utils/jwt.js` firma y verifica con `JWT_SECRET` (expiración configurable con `JWT_EXPIRES_IN`); bcrypt en `src/utils/hash.js`.
+
+### Preparado para providers externos
+
+`passport.config.js` está estructurado con una estrategia base reutilizable (`CallbackStrategy`), de modo que agregar **Google, GitHub u otros providers** solo requiere registrar una nueva estrategia en ese archivo (`passport.use('google', ...)`), **sin tocar `app.js`** ni las rutas.
 
 ### Siguientes pasos sugeridos
 
 * Emitir JWT con expiración más corta para `access token` + `refresh token`.
 * Añadir middleware de autorización por `role` (`user`, `organizer`, `admin`).
+* Integrar estrategias OAuth (Google, GitHub) usando la base preparada.
 * Rate limiting y protección contra fuerza bruta en el login.
