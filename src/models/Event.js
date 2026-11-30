@@ -34,10 +34,26 @@ const eventSchema = new Schema(
       enum: ['draft', 'published', 'cancelled', 'completed'],
       default: 'published',
     },
+    organizer: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+    },
   },
   {
     timestamps: true,
     versionKey: false,
+    toJSON: {
+      transform(_doc, ret) {
+        // Expone 'id' (string) en lugar de '_id' y serializa 'organizer' como string.
+        ret.id = ret._id.toString();
+        delete ret._id;
+        if (ret.organizer) {
+          ret.organizer = ret.organizer.toString();
+        }
+        return ret;
+      },
+    },
   }
 );
 

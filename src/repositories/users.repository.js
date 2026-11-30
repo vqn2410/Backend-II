@@ -37,6 +37,14 @@ export class UsersRepository {
   async create(userData) {
     return usersDAO.create(userData);
   }
+
+  /**
+   * Obtiene todos los usuarios.
+   * @returns {Promise<Array>} Lista de usuarios.
+   */
+  async getAll() {
+    return usersDAO.getAll();
+  }
 }
 
 export const usersRepository = new UsersRepository();

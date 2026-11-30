@@ -38,6 +38,14 @@ export class UsersDAO {
   async create(userData) {
     return UserModel.create(userData);
   }
+
+  /**
+   * Obtiene todos los usuarios (sin contraseña por `select: false`).
+   * @returns {Promise<Array>} Lista de usuarios.
+   */
+  async getAll() {
+    return UserModel.find().lean();
+  }
 }
 
 export const usersDAO = new UsersDAO();
