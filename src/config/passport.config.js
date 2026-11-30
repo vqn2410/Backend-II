@@ -1,9 +1,7 @@
 import passport from 'passport';
 
-import config from './index.js';
 import usersRepository from '../repositories/users.repository.js';
 import { hashPassword, comparePassword } from '../utils/hash.js';
-import { verifyToken } from '../utils/jwt.js';
 import { httpError, toPublicUser } from '../utils/index.js';
 
 const { Strategy } = passport;
@@ -124,30 +122,11 @@ passport.use(
 );
 
 // ---------------------------------------------------------------------------
-// Estrategia 'current'
-// Lee el JWT desde la cookie httpOnly `currentUser`, lo verifica y expone
-// { id, email, role } en req.user. Sin token válido → 401 "No autenticado".
+// Nota (Pre-entrega 5): la autenticación de sesión ya no usa una estrategia
+// de Passport. Se resolvió con el middleware reutilizable `auth`
+// (src/middlewares/auth.middleware.js), que lee el JWT de la cookie, lo
+// verifica y puebla req.user. Por eso acá solo quedan 'register' y 'login'.
 // ---------------------------------------------------------------------------
-passport.use(
-  'current',
-  new CallbackStrategy('current', (req) => {
-    const token = req.cookies?.[config.cookieName];
-    if (!token) {
-      throw httpError(401, 'No autenticado');
-    }
-
-    try {
-      const payload = verifyToken(token);
-      return {
-        id: payload.id,
-        email: payload.email,
-        role: payload.role,
-      };
-    } catch {
-      throw httpError(401, 'No autenticado');
-    }
-  })
-);
 
 // ---------------------------------------------------------------------------
 // Preparado para futuras estrategias de providers externos (Google, GitHub…).
