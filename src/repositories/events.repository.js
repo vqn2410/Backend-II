@@ -1,13 +1,14 @@
 import eventsDAO from '../dao/events.dao.js';
 
-// Capa de Repositorio: Abstracción entre los servicios y la persistencia (DAO)
+// Capa de Repositorio: Abstracción entre los servicios y la persistencia (DAO).
 export class EventsRepository {
   /**
-   * Obtiene todos los eventos.
-   * @returns {Promise<Array>} Lista de eventos.
+   * Obtiene una página de eventos filtrados y ordenados junto al total.
+   * @param {object} options - { filter, sort, skip, limit }.
+   * @returns {Promise<{ events: Array, total: number }>}
    */
-  async getAll() {
-    return eventsDAO.getAll();
+  async findPaginated(options) {
+    return eventsDAO.findPaginated(options);
   }
 
   /**
@@ -36,15 +37,6 @@ export class EventsRepository {
    */
   async updateById(id, data) {
     return eventsDAO.updateById(id, data);
-  }
-
-  /**
-   * Elimina un evento por id.
-   * @param {string} id - Identificador del evento.
-   * @returns {Promise<object|null>} Documento eliminado o null.
-   */
-  async deleteById(id) {
-    return eventsDAO.deleteById(id);
   }
 }
 

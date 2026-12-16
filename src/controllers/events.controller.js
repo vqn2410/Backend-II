@@ -3,10 +3,22 @@ import eventsService from '../services/events.service.js';
 export class EventsController {
   async getEvents(req, res, next) {
     try {
-      const events = await eventsService.getAllEvents();
+      const result = await eventsService.listEvents(req.query);
       return res.status(200).json({
         status: 'success',
-        payload: events,
+        ...result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  async getEventById(req, res, next) {
+    try {
+      const event = await eventsService.getEventById(req.params.id);
+      return res.status(200).json({
+        status: 'success',
+        payload: event,
       });
     } catch (error) {
       next(error);
@@ -41,12 +53,16 @@ export class EventsController {
     }
   }
 
-  async deleteEvent(req, res, next) {
+  async updateEventStatus(req, res, next) {
     try {
-      await eventsService.deleteEvent(req.user, req.params.id);
+      const event = await eventsService.updateEventStatus(
+        req.user,
+        req.params.id,
+        req.body?.status
+      );
       return res.status(200).json({
         status: 'success',
-        message: 'Evento eliminado',
+        payload: event,
       });
     } catch (error) {
       next(error);

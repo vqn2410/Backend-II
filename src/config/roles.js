@@ -1,4 +1,4 @@
-// Definición central de roles y matriz de permisos (Pre-entrega 5).
+// Definición central de roles y matriz de permisos.
 
 export const ROLES = Object.freeze({
   USER: 'user',
@@ -6,10 +6,9 @@ export const ROLES = Object.freeze({
   ADMIN: 'admin',
 });
 
-// Matriz de permisos: qué roles pueden realizar cada acción.
+// Matriz de permisos por acción protegida (el listado y detalle de eventos son públicos).
 // Se documenta también en el README.
 export const PERMISSIONS = Object.freeze({
-  VIEW_EVENTS: [ROLES.USER, ROLES.ORGANIZER, ROLES.ADMIN],
   CREATE_EVENTS: [ROLES.ORGANIZER, ROLES.ADMIN],
   MANAGE_OWN_EVENTS: [ROLES.ORGANIZER, ROLES.ADMIN],
   MANAGE_ANY_EVENT: [ROLES.ADMIN],

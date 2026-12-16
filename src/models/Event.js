@@ -1,5 +1,14 @@
 import { Schema, model } from 'mongoose';
 
+export const EVENT_STATUSES = Object.freeze({
+  DRAFT: 'draft',
+  PUBLISHED: 'published',
+  CANCELLED: 'cancelled',
+  FINISHED: 'finished',
+});
+
+export const VALID_EVENT_STATUSES = Object.freeze(Object.values(EVENT_STATUSES));
+
 const eventSchema = new Schema(
   {
     title: {
@@ -10,6 +19,12 @@ const eventSchema = new Schema(
     description: {
       type: String,
       required: true,
+      trim: true,
+    },
+    category: {
+      type: String,
+      required: true,
+      trim: true,
     },
     date: {
       type: Date,
@@ -18,6 +33,7 @@ const eventSchema = new Schema(
     location: {
       type: String,
       required: true,
+      trim: true,
     },
     capacity: {
       type: Number,
@@ -31,8 +47,8 @@ const eventSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ['draft', 'published', 'cancelled', 'completed'],
-      default: 'published',
+      enum: VALID_EVENT_STATUSES,
+      default: EVENT_STATUSES.DRAFT,
     },
     organizer: {
       type: Schema.Types.ObjectId,

@@ -6,8 +6,9 @@ import { ROLES } from '../config/roles.js';
 
 const router = Router();
 
-// Consultar eventos publicados: cualquier rol autenticado.
-router.get('/', auth, eventsController.getEvents);
+// Listado paginado con filtros y detalle de evento: acceso público.
+router.get('/', eventsController.getEvents);
+router.get('/:id', eventsController.getEventById);
 
 // Crear eventos: solo organizer y admin.
 router.post(
@@ -17,19 +18,19 @@ router.post(
   eventsController.createEvent
 );
 
-// Modificar/cancelar eventos: organizer (solo propios) y admin (cualquiera).
-// La validación de propiedad vive en el service (no en el middleware).
+// Modificar datos o cambiar estado (incluye cancelar): dueño del evento o admin.
+// La validación de propiedad y reglas de negocio viven en EventsService.
 router.put(
   '/:id',
   auth,
   authorize(ROLES.ORGANIZER, ROLES.ADMIN),
   eventsController.updateEvent
 );
-router.delete(
-  '/:id',
+router.patch(
+  '/:id/status',
   auth,
   authorize(ROLES.ORGANIZER, ROLES.ADMIN),
-  eventsController.deleteEvent
+  eventsController.updateEventStatus
 );
 
 export default router;
