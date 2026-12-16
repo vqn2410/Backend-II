@@ -24,8 +24,9 @@ const tokenFor = (id, role) =>
 const cookieFor = (id, role) => `${COOKIE_NAME}=${tokenFor(id, role)}`;
 
 const validEvent = {
-  title: 'Congreso Tech 2026',
+  title: 'Congreso Tech 2030',
   description: 'Evento de tecnología y arquitectura backend',
+  category: 'conference',
   date: '2030-12-31',
   location: 'Online',
   capacity: 100,
@@ -96,19 +97,32 @@ describe('Autorización por roles', () => {
     });
   });
 
-  describe('GET /api/events', () => {
-    it('devuelve 401 sin cookie (ruta privada)', async () => {
+  describe('GET /api/events (acceso público)', () => {
+    it('devuelve 200 sin cookie con estructura paginada', async () => {
       const res = await request(app).get('/api/events');
 
-      expect(res.status).toBe(401);
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({
+        status: 'success',
+        data: [],
+        page: 1,
+        limit: 10,
+        total: 0,
+        totalPages: 0,
+      });
     });
 
-    it('devuelve 200 para cualquier rol autenticado', async () => {
-      const res = await request(app)
-        .get('/api/events')
-        .set('Cookie', cookieFor(uid(), 'user'));
+    it('devuelve 401 en rutas protegidas de modificación sin cookie', async () => {
+      const id = uid();
+      const putRes = await request(app)
+        .put(`/api/events/${id}`)
+        .send({ title: 'Intento sin sesión' });
+      const patchRes = await request(app)
+        .patch(`/api/events/${id}/status`)
+        .send({ status: 'cancelled' });
 
-      expect(res.status).toBe(200);
+      expect(putRes.status).toBe(401);
+      expect(patchRes.status).toBe(401);
     });
   });
 
