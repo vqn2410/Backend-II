@@ -12,7 +12,9 @@ const getDuplicatedField = (err) => {
 
 // Middleware global de manejo de errores
 export const errorHandler = (err, req, res, next) => {
-  console.error('[Error Handler]:', err);
+  if (err.type === 'entity.parse.failed' || ['ValidationError', 'CastError'].includes(err.name)) {
+    return res.status(400).json({ status: 'error', message: 'Datos inválidos' });
+  }
 
   // Colisión de índice único (p. ej. dos registros concurrentes con el mismo email).
   // Mongoose/MongoDB la reportan con code === 11000; se mapea a 409 Conflict
@@ -30,7 +32,7 @@ export const errorHandler = (err, req, res, next) => {
   }
 
   const statusCode = err.statusCode || err.status || 500;
-  const message = err.message || 'Error interno del servidor';
+  const message = statusCode >= 500 ? 'Error interno del servidor' : err.message;
 
   return res.status(statusCode).json({
     status: 'error',

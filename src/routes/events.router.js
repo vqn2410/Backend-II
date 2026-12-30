@@ -4,7 +4,12 @@ import auth from '../middlewares/auth.middleware.js';
 import authorize from '../middlewares/authorize.middleware.js';
 import { ROLES } from '../config/roles.js';
 
+import * as tickets from '../controllers/tickets.controller.js';
+
 const router = Router();
+
+router.post('/:eid/tickets', auth, tickets.enroll);
+router.get('/:eid/tickets', auth, authorize(ROLES.ORGANIZER, ROLES.ADMIN), tickets.byEvent);
 
 // Listado paginado con filtros y detalle de evento: acceso público.
 router.get('/', eventsController.getEvents);

@@ -1,3 +1,4 @@
+import ticketsRepository from '../repositories/tickets.repository.js';
 import eventsRepository from '../repositories/events.repository.js';
 import { EVENT_STATUSES, VALID_EVENT_STATUSES } from '../models/Event.js';
 import { httpError } from '../utils/index.js';
@@ -114,6 +115,10 @@ export class EventsService {
     }
 
     const updates = this.#buildUpdates(data, event.status);
+    if (updates.capacity !== undefined &&
+        updates.capacity < await ticketsRepository.countOccupiedPlaces(eventId)) {
+      throw httpError(409, 'La capacidad no puede ser menor a las inscripciones activas');
+    }
     return eventsRepository.updateById(eventId, updates);
   }
 

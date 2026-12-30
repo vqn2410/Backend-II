@@ -10,16 +10,18 @@
 ## 📌 Temática del Proyecto
 Sistema backend para una **Plataforma de Eventos e Inscripciones**. Permite a organizadores publicar conferencias, talleres y festivales, y a los usuarios registrarse, reservar entradas y gestionar su asistencia.
 
-Esta entrega corresponde a la **Pre-entrega 6: Entidad `events` y lógica de negocio**, que construye el CRUD completo de eventos sobre la arquitectura en capas (`Controller -> Service -> Repository -> DAO -> Model`), incorporando reglas de negocio en la capa de servicios, control de permisos por rol y propiedad del recurso, cancelación lógica y listado público con filtros, paginación y ordenamiento.
+**Pre-entrega 7 · Tickets, inscripciones y control de cupos**
+
+La API confirma reservas de una o más plazas, conserva el historial de cancelaciones y envía un comprobante por correo.
 
 ---
 
 ## 🚀 Tecnologías
-- **Node.js** (v20+)
+- **Node.js** (v22.13+)
 - **Express.js** (Framework HTTP)
-- **Mongoose** (Modelado de datos para MongoDB)
+- **Mongoose** (MongoDB 6.0+ para índices parciales con $in)
 - **bcrypt** (Hash seguro de contraseñas)
-- **Passport.js** (Centralización del registro, login y sesión actual en estrategias)
+- **Passport.js** (Estrategias de registro y login)
 - **jsonwebtoken** (Firma y verificación de JWT)
 - **cookie-parser** (Lectura y escritura de cookies)
 - **Dotenv** (Gestión de variables de entorno)
@@ -28,63 +30,34 @@ Esta entrega corresponde a la **Pre-entrega 6: Entidad `events` y lógica de neg
 
 ---
 
-## 📁 Estructura del Proyecto
+## Inscripciones
 
-```text
-Backend-II/
-├── src/
-│   ├── app.js                 # Configuración de Express, middlewares y enrutadores
-│   ├── server.js              # Inicialización y arranque del servidor HTTP
-│   ├── config/
-│   │   ├── index.js           # Variables de entorno y configuraciones centrales
-│   │   ├── database.js        # Conexión a MongoDB con Mongoose
-│   │   ├── passport.config.js # Estrategias de Passport: 'register', 'login', 'current'
-│   │   └── roles.js           # Roles y matriz de permisos
-│   ├── routes/
-│   │   ├── health.router.js
-│   │   ├── events.router.js   # Rutas públicas y protegidas de eventos
-│   │   ├── sessions.router.js
-│   │   └── users.router.js    # Ruta administrativa (solo admin)
-│   ├── controllers/
-│   │   ├── health.controller.js
-│   │   ├── events.controller.js
-│   │   ├── sessions.controller.js
-│   │   └── users.controller.js
-│   ├── services/
-│   │   ├── events.service.js  # Validaciones de negocio, propiedad, filtros y paginación
-│   │   └── users.service.js
-│   ├── repositories/
-│   │   ├── events.repository.js
-│   │   └── users.repository.js
-│   ├── dao/
-│   │   ├── events.dao.js      # Acceso a datos con Mongoose (sin borrado físico)
-│   │   └── users.dao.js
-│   ├── models/
-│   │   ├── User.js
-│   │   └── Event.js
-│   ├── middlewares/
-│   │   ├── auth.middleware.js      # JWT desde cookie → 401 si no hay sesión
-│   │   ├── authorize.middleware.js # Roles permitidos → 403 si no coincide
-│   │   └── errorHandler.js
-│   └── utils/
-│       ├── index.js
-│       ├── hash.js
-│       └── jwt.js
-├── test/
-│   ├── helpers/mongo.js
-│   ├── setupEnv.cjs
-│   ├── sessions.register.test.js
-│   ├── sessions.auth.test.js
-│   ├── authorization.test.js
-│   ├── events.test.js         # CRUD de eventos, reglas de negocio, filtros y paginación
-│   └── errorHandler.test.js
-├── .env.example
-├── .gitignore
-├── package.json
-└── README.md
-```
+| Método | Ruta | Acceso | Respuesta |
+| --- | --- | --- | --- |
+| POST | `/api/events/:eid/tickets` | Con sesión | 201, ticket confirmado |
+| GET | `/api/tickets/my-tickets` | Con sesión | 200, historial propio con datos del evento |
+| GET | `/api/events/:eid/tickets` | Organizador del evento o admin | 200, inscripciones con datos públicos del usuario |
+| PATCH | `/api/tickets/:tid/cancel` | Titular o admin | 200, ticket cancelado con fecha |
 
----
+### Cómo probar una reserva
+
+1. Registrá dos cuentas con `first_name`, `last_name`, `email` y `password` (mínimo 8 caracteres). En tu base local asigná el rol de organizador a una de ellas antes del login. Por ejemplo en mongosh, dentro de la base configurada, ejecutá `db.users.updateOne({email: "organiza@example.org"}, {$set: {role: "organizer"}})` usando el email registrado.
+2. Iniciá sesión como organizador y creá un evento futuro con `status: "published"` siguiendo el ejemplo de eventos. Copiá `payload.id`.
+3. Iniciá sesión con la segunda cuenta y conservá la cookie `currentUser`. Enviá `POST /api/events/:eid/tickets` con el ID del evento y el JSON `{"quantity": 2}`. La cantidad predeterminada es 1. Debe ser un entero positivo.
+4. Consultá `GET /api/tickets/my-tickets`. Cada ticket incluye `id`, `reservationCode`, cantidad, estado, fechas y referencias pobladas. El evento incluye título, fecha y ubicación.
+5. Enviá `PATCH /api/tickets/:tid/cancel` con el ID del ticket. Se puede volver a reservar con un código nuevo.
+
+### Estados y cupos
+
+MongoDB guarda referencias ObjectId a usuario y evento. Los tickets `confirmed` y `pending` ocupan tantas plazas como indica `quantity`. La API confirma directamente. El estado pendiente queda disponible para reservas pendientes de confirmación. Un ticket `cancelled` conserva su historial y registra `cancelledAt`.
+
+Solo se admite una reserva activa por usuario y evento publicado con fecha futura. Dos índices únicos parciales protegen la inscripción y las plazas numeradas internamente frente a solicitudes simultáneas. Una cancelación libera ambas restricciones. La capacidad no puede reducirse por debajo del total reservado.
+
+Los errores tienen formato `{"status":"error","message":"..."}`. Se usa 400 para cantidades inválidas, 401 sin sesión, 403 por falta de permisos, 404 para recursos inexistentes, 409 para conflictos de cupo, estado o duplicados y 500 para fallos internos.
+
+### Correo
+
+Nodemailer envía al titular el título, la fecha, la ubicación, la cantidad y el código de reserva. Configurá el servidor SMTP en el archivo local `.env`. El puerto 465 usa TLS directo. Sin host o remitente el envío queda desactivado. Si SMTP falla, la reserva permanece confirmada y el servidor registra una advertencia.
 
 ## ⚙️ Configuración de Variables de Entorno
 
@@ -101,15 +74,21 @@ cp .env.example .env
 | `MONGO_URL` | URI de MongoDB | `mongodb://localhost:27017/eventos_db` |
 | `JWT_SECRET` | Clave para firmar/verificar JWT (**obligatoria**) | — |
 | `JWT_EXPIRES_IN` | Vida del token | `1h` |
+| `MAIL_HOST` | Servidor SMTP | — |
+| `MAIL_PORT` | Puerto SMTP | 587 |
+| `MAIL_USER` | Usuario SMTP | — |
+| `MAIL_PASS` | Contraseña de aplicación SMTP | — |
+| `MAIL_FROM` | Remitente autorizado | — |
 
 ---
 
 ## 🛠️ Instalación y Ejecución
 
 ```bash
-git clone https://github.com/vqn2410/Backend-II.git
+git clone -b pre-entrega-7 https://github.com/vqn2410/Backend-II.git
 cd Backend-II
-npm install
+npm ci
+cp .env.example .env
 ```
 
 - **Desarrollo:** `npm run dev`
@@ -267,7 +246,11 @@ Todos los listados están paginados por defecto (`page=1`, `limit=10`, máximo `
 npm test
 ```
 
+La suite usa MongoDB temporal y un servidor SMTP local. No necesita credenciales reales. Ejecutá `npm test -- --runInBand` para correr las suites en serie.
+
 ### Cobertura de suites
+
+- **`tickets.test.js`** — registro, login, creación, confirmación SMTP, privacidad, permisos, estados, duplicados, concurrencia, cupos y cancelación.
 
 - **`events.test.js`** (Pre-entrega 6):
   - Crear evento con rol `user` → **403**.

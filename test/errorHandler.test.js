@@ -85,7 +85,7 @@ describe('errorHandler (middleware global de errores)', () => {
     expect(res.statusCode).toBe(500);
     expect(res.body).toMatchObject({
       status: 'error',
-      message: 'Error inesperado',
+      message: 'Error interno del servidor',
     });
   });
 });
