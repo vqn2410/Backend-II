@@ -1,5 +1,6 @@
 import config from '../config/index.js';
-import { signToken } from '../utils/jwt.js';
+import { issueToken } from '../services/sessions.service.js';
+import { sessionDTO } from '../dto/user.dto.js';
 
 export class SessionsController {
   // La estrategia 'register' ya validó y creó el usuario; queda en req.user.
@@ -18,11 +19,7 @@ export class SessionsController {
   // se genera el JWT y se setea la cookie httpOnly `currentUser`.
   async login(req, res, next) {
     try {
-      const token = signToken({
-        id: req.user.id,
-        email: req.user.email,
-        role: req.user.role,
-      });
+      const token = issueToken(req.user);
 
       res.cookie(config.cookieName, token, {
         httpOnly: true,
@@ -40,12 +37,12 @@ export class SessionsController {
     }
   }
 
-  // La estrategia 'current' dejó { id, email, role } en req.user.
+  // El middleware auth dejó { id, email, role } en req.user.
   async current(req, res, next) {
     try {
       return res.status(200).json({
         status: 'success',
-        payload: req.user,
+        payload: sessionDTO(req.user),
       });
     } catch (error) {
       next(error);

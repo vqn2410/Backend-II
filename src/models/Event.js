@@ -1,13 +1,5 @@
 import { Schema, model } from 'mongoose';
-
-export const EVENT_STATUSES = Object.freeze({
-  DRAFT: 'draft',
-  PUBLISHED: 'published',
-  CANCELLED: 'cancelled',
-  FINISHED: 'finished',
-});
-
-export const VALID_EVENT_STATUSES = Object.freeze(Object.values(EVENT_STATUSES));
+import { EVENT_STATUSES, VALID_EVENT_STATUSES } from '../config/eventStatuses.js';
 
 const eventSchema = new Schema(
   {
@@ -59,17 +51,6 @@ const eventSchema = new Schema(
   {
     timestamps: true,
     versionKey: false,
-    toJSON: {
-      transform(_doc, ret) {
-        // Expone 'id' (string) en lugar de '_id' y serializa 'organizer' como string.
-        ret.id = ret._id.toString();
-        delete ret._id;
-        if (ret.organizer) {
-          ret.organizer = ret.organizer.toString();
-        }
-        return ret;
-      },
-    },
   }
 );
 

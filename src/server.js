@@ -9,13 +9,7 @@ const start = async () => {
   await connectDB();
 
   app.listen(PORT, () => {
-    console.log(`=========================================`);
     console.log(` Servidor activo en http://localhost:${PORT}`);
-    console.log(` Entorno: ${config.nodeEnv}`);
-    console.log(` Health check: http://localhost:${PORT}/api/health`);
-    console.log(` Eventos: http://localhost:${PORT}/api/events`);
-    console.log(` Sesiones: http://localhost:${PORT}/api/sessions`);
-    console.log(`=========================================`);
   });
 };
 

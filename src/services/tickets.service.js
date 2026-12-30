@@ -1,7 +1,7 @@
 import { ROLES } from '../config/roles.js';
 import events from '../repositories/events.repository.js';
 import tickets from '../repositories/tickets.repository.js';
-import { EVENT_STATUSES } from '../models/Event.js';
+import { EVENT_STATUSES } from '../config/eventStatuses.js';
 import { ticketDTO } from '../dto/ticket.dto.js';
 import { httpError } from '../utils/index.js';
 import { sendConfirmation } from './mail.service.js';

@@ -10,7 +10,7 @@
 ## 📌 Temática del Proyecto
 Sistema backend para una **Plataforma de Eventos e Inscripciones**. Permite a organizadores publicar conferencias, talleres y festivales, y a los usuarios registrarse, reservar entradas y gestionar su asistencia.
 
-**Pre-entrega 7 · Tickets, inscripciones y control de cupos**
+**Pre-entrega 8 · Arquitectura con DAO, Repository y DTO**
 
 La API confirma reservas de una o más plazas, conserva el historial de cancelaciones y envía un comprobante por correo.
 
@@ -29,6 +29,22 @@ La API confirma reservas de una o más plazas, conserva el historial de cancelac
 - **Jest** + **Supertest** + **mongodb-memory-server** (Testing automatizado de endpoints y reglas de negocio)
 
 ---
+
+## Arquitectura en capas
+
+La API conserva las rutas, las cookies y las respuestas de la pre-entrega 7. El flujo de una solicitud es `Router → Controller → Service → Repository → DAO → MongoDB`. El servicio prepara el DTO antes de devolver datos al controlador.
+
+| Directorio en `src/` | Responsabilidad | Ejemplo |
+| --- | --- | --- |
+| `routes/` y `middlewares/` | Enrutar, verificar el JWT y controlar roles. Centralizar errores. | `auth`, `authorize`, `errorHandler` |
+| `controllers/` | Leer parámetros, invocar el servicio y responder por HTTP. | `tickets.controller.js` extrae el usuario, el evento y la cantidad. |
+| `services/` | Validar estados, propiedad, disponibilidad y duplicados. Coordinar correos y autenticación. | `enroll` confirma la reserva antes de solicitar el correo. Passport delega registro y login en `sessions.service.js`. |
+| `repositories/` | Traducir operaciones del dominio en consultas al DAO. | `findByEmail`, `changeStatus`, `countOccupiedPlaces`, `cancelTicket` |
+| `dao/` | Acceder a Mongoose, aplicar proyecciones, ordenar y poblar referencias. Solo los DAO importan modelos. | `tickets.dao.js` selecciona campos públicos del usuario. |
+| `models/` | Definir esquemas, referencias e índices. | `User`, `Event` y `Ticket` |
+| `dto/` | Elegir explícitamente los campos de salida. | `sessionDTO` entrega id, email y rol. `ticketDTO` aplica los DTO de usuario y evento a las relaciones. |
+
+La contraseña queda excluida de las consultas habituales. Solo el login pide el hash para compararlo. El DTO filtra también los documentos recién creados y las referencias pobladas. Los errores internos devuelven un mensaje genérico.
 
 ## Inscripciones
 
@@ -85,7 +101,7 @@ cp .env.example .env
 ## 🛠️ Instalación y Ejecución
 
 ```bash
-git clone -b pre-entrega-7 https://github.com/vqn2410/Backend-II.git
+git clone -b pre-entrega-8 https://github.com/vqn2410/Backend-II.git
 cd Backend-II
 npm ci
 cp .env.example .env
@@ -249,6 +265,8 @@ npm test
 La suite usa MongoDB temporal y un servidor SMTP local. No necesita credenciales reales. Ejecutá `npm test -- --runInBand` para correr las suites en serie.
 
 ### Cobertura de suites
+
+- **`architecture.test.js`** — dependencias entre capas y filtrado de documentos relacionados con campos sensibles.
 
 - **`tickets.test.js`** — registro, login, creación, confirmación SMTP, privacidad, permisos, estados, duplicados, concurrencia, cupos y cancelación.
 

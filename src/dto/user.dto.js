@@ -14,3 +14,7 @@ export const toPublicUser = (user) => {
     role,
   };
 };
+
+export const sessionDTO = ({ _id, id, email, role }) => ({
+  id: String(_id ?? id), email, role,
+});

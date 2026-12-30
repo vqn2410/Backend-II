@@ -1,6 +1,7 @@
+import { eventDTO } from '../dto/event.dto.js';
 import ticketsRepository from '../repositories/tickets.repository.js';
 import eventsRepository from '../repositories/events.repository.js';
-import { EVENT_STATUSES, VALID_EVENT_STATUSES } from '../models/Event.js';
+import { EVENT_STATUSES, VALID_EVENT_STATUSES } from '../config/eventStatuses.js';
 import { httpError } from '../utils/index.js';
 import { ROLES } from '../config/roles.js';
 
@@ -32,7 +33,7 @@ export class EventsService {
     });
 
     return {
-      data: events,
+      data: events.map(eventDTO),
       page,
       limit,
       total,
@@ -50,7 +51,7 @@ export class EventsService {
     if (!event) {
       throw httpError(404, 'Evento no encontrado');
     }
-    return event;
+    return eventDTO(event);
   }
 
   /**
@@ -85,7 +86,7 @@ export class EventsService {
       status = data.status;
     }
 
-    return eventsRepository.create({
+    return eventDTO(await eventsRepository.create({
       title,
       description,
       category,
@@ -95,7 +96,7 @@ export class EventsService {
       price,
       status,
       organizer: organizerId,
-    });
+    }));
   }
 
   /**
@@ -119,7 +120,7 @@ export class EventsService {
         updates.capacity < await ticketsRepository.countOccupiedPlaces(eventId)) {
       throw httpError(409, 'La capacidad no puede ser menor a las inscripciones activas');
     }
-    return eventsRepository.updateById(eventId, updates);
+    return eventDTO(await eventsRepository.updateById(eventId, updates));
   }
 
   /**
@@ -135,7 +136,7 @@ export class EventsService {
     this.#assertCanManage(actor, event);
 
     this.#validateStatusTransition(event.status, nextStatus);
-    return eventsRepository.updateById(eventId, { status: nextStatus });
+    return eventDTO(await eventsRepository.changeStatus(eventId, nextStatus));
   }
 
   // Regla de propiedad: un organizer solo gestiona sus propios eventos;

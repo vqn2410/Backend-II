@@ -2,6 +2,10 @@ import eventsDAO from '../dao/events.dao.js';
 
 // Capa de Repositorio: Abstracción entre los servicios y la persistencia (DAO).
 export class EventsRepository {
+  changeStatus(id, status) {
+    return eventsDAO.updateById(id, { status });
+  }
+
   /**
    * Obtiene una página de eventos filtrados y ordenados junto al total.
    * @param {object} options - { filter, sort, skip, limit }.

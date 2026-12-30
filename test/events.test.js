@@ -11,7 +11,7 @@ import request from 'supertest';
 
 import app from '../src/app.js';
 import config from '../src/config/index.js';
-import EventModel from '../src/models/Event.js';
+const events = () => mongoose.connection.collection('events');
 import { signToken } from '../src/utils/jwt.js';
 import { startMongo, stopMongo, clearCollections } from './helpers/mongo.js';
 
@@ -65,7 +65,7 @@ describe('Entidad Events y lógica de negocio (Pre-entrega 6)', () => {
       expect(res.body.payload.status).toBe('draft');
 
       // Verifica en MongoDB que organizer sea un ObjectId real (no un objeto embebido).
-      const rawDoc = await EventModel.collection.findOne({
+      const rawDoc = await events().findOne({
         _id: new mongoose.Types.ObjectId(res.body.payload.id),
       });
       expect(rawDoc.organizer).toBeInstanceOf(mongoose.Types.ObjectId);
@@ -342,7 +342,7 @@ describe('Entidad Events y lógica de negocio (Pre-entrega 6)', () => {
           organizer: organizerId,
         }
       );
-      await EventModel.insertMany(docs);
+      await events().insertMany(docs);
 
       const res = await request(app).get(
         '/api/events?status=published&category=workshop&page=2&limit=5'
@@ -362,7 +362,7 @@ describe('Entidad Events y lógica de negocio (Pre-entrega 6)', () => {
 
     it('filtra por location, rango de fechas (dateFrom, dateTo) y soporta sort', async () => {
       const organizerId = new mongoose.Types.ObjectId();
-      await EventModel.insertMany([
+      await events().insertMany([
         {
           title: 'Evento Julio Temprano',
           description: 'Desc',

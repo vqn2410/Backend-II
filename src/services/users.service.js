@@ -1,5 +1,5 @@
 import usersRepository from '../repositories/users.repository.js';
-import { toPublicUser } from '../utils/index.js';
+import { toPublicUser } from '../dto/user.dto.js';
 
 export class UsersService {
   /**
